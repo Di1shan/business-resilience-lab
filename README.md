@@ -11,7 +11,7 @@ This project uses two virtual machines running in VMware Fusion:
 
 The project simulates controlled changes to disposable business data and examines how those changes can be detected, contained, and recovered from.
 
-No live malware is used. All simulation activities are manually started and restricted to generated lab data.
+No live malware is used. Controlled file changes are manually started and restricted to generated lab data. M6 schedules a separate status-only script.
 
 ## Project Goals
 
@@ -39,7 +39,8 @@ business-resilience-lab/
 │   │   ├── config.json
 │   │   ├── discovery.py
 │   │   ├── file_behaviour.py
-│   │   └── sender.py
+│   │   ├── sender.py
+│   │   └── scheduled_demo.py
 │   ├── monitoring/
 │   ├── recovery/
 │   ├── reports/
@@ -61,7 +62,11 @@ business-resilience-lab/
 │       ├── m2/
 │       ├── m3/
 │       ├── m4/
-│       └── m5/
+│       ├── m5/
+│       ├── m6/
+│       │   ├── sample-scheduled-log.jsonl
+│       │   └── m6-task-deletion-verification.png
+│       └── m7/
 └── README.md
 ```
 
@@ -347,37 +352,70 @@ evidence/sanitised/m5/
 
 **Status:** Completed
 
-## Next Milestone
-
 ### Milestone M6 – Controlled Scheduled Execution
 
-The next stage will demonstrate transparent and manually configured scheduled execution using a harmless status action.
+Ran a harmless Python status check manually and then once through Windows Task Scheduler. Each invocation appended one JSON record with a unique run ID and UTC timestamp. The script only writes its status log.
 
-Planned work includes:
+- Ran `python scheduled_demo.py` from the simulator directory for the manual check.
+- Configured `BusinessLab-Status-Demo` to run once at 3:05 AM on 5 December 2026 (Windows VM time), while the normal `cyberlab` account was logged on, with highest privileges unchecked.
+- Used **Start a program** with the VM's Python executable, the quoted absolute path to `scheduled_demo.py` as the argument, and the simulator directory as the working directory.
+- Verified that Task Scheduler recorded a last run at 3:05:00 AM with result `0x0`.
+- Disabled the task and confirmed its disabled state in PowerShell. The log count check returned two entries. Deleted the named task and verified that it no longer existed.
 
-- Creating a small `scheduled_demo.py`
-- Recording the scheduled execution time in a dedicated lab log
-- Testing the script manually first
-- Creating a clearly named Windows Task Scheduler entry
-- Running the task using the normal lab account
-- Avoiding highest-privilege execution
-- Recording the task configuration and actual run time
-- Verifying the expected log entry
-- Disabling the scheduled task
-- Confirming no further execution occurs
-- Deleting only the test task after verification
-- Saving sanitised evidence of setup, execution, disabling, and cleanup
+| Run | Execution time on 5 December 2026 (UTC) | Recorded state |
+| --- | --- | --- |
+| Manual | 10:50:56.071054 | completed |
+| Scheduled | 11:05:01.406960 | completed |
 
-The scheduled demonstration will remain separate from controlled impact modules and will not use hidden persistence.
+The [sanitised execution log](evidence/sanitised/m6/sample-scheduled-log.jsonl) preserves both M6 records. The Python installation directory and absolute working directory are represented by placeholders. The private runtime log is written under the Windows project’s `logs/` directory.
 
-**Status:** Not Started
+The Windows VM clock above and the UTC log timestamps are separate recorded time bases; no timezone conversion has been inferred.
+
+The original screenshots are included unchanged under `evidence/sanitised/m6/`:
+
+- [m6-manual-execution.png](evidence/sanitised/m6/m6-manual-execution.png)
+- [m6-task-general.png](evidence/sanitised/m6/m6-task-general.png)
+- [m6-one-time-trigger.png](evidence/sanitised/m6/m6-one-time-trigger.png)
+- [m6-python-action.png](evidence/sanitised/m6/m6-python-action.png)
+- [m6-scheduled-result-0x0.png](evidence/sanitised/m6/m6-scheduled-result-0x0.png)
+- [m6-execution-log.png](evidence/sanitised/m6/m6-execution-log.png)
+- [m6-task-disabled.png](evidence/sanitised/m6/m6-task-disabled.png)
+- [m6-disabled-state-verification.png](evidence/sanitised/m6/m6-disabled-state-verification.png)
+- [m6-log-entry-count.png](evidence/sanitised/m6/m6-log-entry-count.png)
+- [m6-task-deletion-verification.png](evidence/sanitised/m6/m6-task-deletion-verification.png)
+
+Path sanitisation applies to the JSONL sample; the screenshots retain the original lab account and paths. The manual-execution screenshot also shows older marker-module records; the sample contains only the two M6 status-check records.
+
+**Status:** Completed
+
+### Milestone M7 – Defence and Integrity Monitoring
+
+#### File integrity monitoring
+
+Used PowerShell to record relative paths and SHA-256 hashes for the five files in `exercise-data`. The Windows VM stored the baseline separately in `monitoring/m7-baseline-20261205-033722.csv`. I created, modified, and removed one disposable file, `m7-integrity-test.txt`, then compared the folder with the original baseline.
+
+| Screenshot | Result |
+| --- | --- |
+| [Baseline created](evidence/sanitised/m7/m7-baseline-created.png) | Created the SHA-256 baseline for five exercise files. |
+| [Baseline verification](evidence/sanitised/m7/m7-baseline-verification.png) | Verified all five files matched before testing. |
+| [Added file detected](evidence/sanitised/m7/m7-added-file-detected.png) | Detected the new test file against the original baseline. |
+| [Modified file detected](evidence/sanitised/m7/m7-modified-file-detected.png) | Compared the test file’s hash before and after appending text. |
+| [Missing file detected](evidence/sanitised/m7/m7-missing-file-detected.png) | Detected the removed test file by comparing live paths with the scan taken after creation. |
+| [Post cleanup verification](evidence/sanitised/m7/m7-post-cleanup-verification.png) | Compared the final paths and hashes with the original baseline. All five matched. |
+
+#### Remaining M7 work
+
+- Test detections for unexpected file changes, the scheduled status check, and the simulator’s network status messages against both known activity and legitimate lookalikes.
+- Compare Windows execution evidence, Wireshark captures, and receiver logs. Measure the effect of one defensive control at a time and verify that the normal business workflow still works.
+
+**Status:** In progress. File integrity practical completed.
 
 ## Safety and Scope
 
 This project is designed only for an isolated personal cybersecurity lab.
 
 - Only synthetic and disposable data is used
-- Simulator actions are manually initiated
+- Controlled impact modules are manually initiated
 - Testing is restricted to the configured lab environment
 - The simulator operates only on the disposable `exercise-data` dataset
 - The normal `business-data` dataset remains separate
