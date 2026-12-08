@@ -22,10 +22,6 @@
 - **Username:** `cyberlab`
 - **Lab IP:** `172.16.204.131`
 
-## Login Password
-
-- **Shared Windows/Kali login password:** `Admin`
-
 ## VM-to-VM Connectivity Tests
 
 From Windows PowerShell or Command Prompt, ping Kali:
